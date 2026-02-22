@@ -38,6 +38,7 @@ typedef struct
     size_t task_stack_size;       /*<! Stack size of rc522 task */
     uint8_t task_priority;        /*<! Priority of rc522 task */
     SemaphoreHandle_t task_mutex; /*<! Mutex for rc522 task */
+    uint32_t picc_heartbeat_failure_threshold_ms; /*<! Max age (ms) before an unseen PICC is considered gone */
 } rc522_config_t;
 
 typedef enum

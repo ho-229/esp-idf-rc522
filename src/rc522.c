@@ -41,6 +41,10 @@ static esp_err_t rc522_clone_config(const rc522_config_t *config, rc522_config_t
     if (config_clone->task_priority == 0) {
         config_clone->task_priority = RC522_TASK_PRIORITY_DEFAULT;
     }
+
+    if (config_clone->picc_heartbeat_failure_threshold_ms < RC522_PICC_HEARTBEAT_FAILURE_THRESHOLD_MS_MIN) {
+        config_clone->picc_heartbeat_failure_threshold_ms = RC522_PICC_HEARTBEAT_FAILURE_THRESHOLD_MS_DEFAULT;
+    }
     // ~defaults
 
     *result = config_clone;
@@ -210,9 +214,6 @@ void rc522_task(void *arg)
 {
     esp_err_t ret = ESP_OK;
     rc522_handle_t rc522 = (rc522_handle_t)arg;
-    uint32_t last_poll_ms = 0;
-    const uint32_t task_delay_ms = 50;
-    const uint32_t picc_heartbeat_failure_threshold_ms = (2 * task_delay_ms);
     bool mutex_taken = false;
     const uint16_t mutex_take_timeout_ms = 4000;
 
@@ -234,7 +235,7 @@ void rc522_task(void *arg)
             continue;
         }
 
-        rc522_delay_ms(task_delay_ms);
+        rc522_delay_ms(rc522->config->poll_interval_ms);
 
         if (rc522->config->task_mutex != NULL) {
             if (xSemaphoreTake(rc522->config->task_mutex, pdMS_TO_TICKS(mutex_take_timeout_ms)) == pdTRUE) {
@@ -246,120 +247,117 @@ void rc522_task(void *arg)
             }
         }
 
-        bool should_poll = (rc522_millis() - last_poll_ms) > rc522->config->poll_interval_ms;
-        if (should_poll) {
-            rc522_picc_atqa_desc_t atqa;
-            bool known_present[RC522_PICC_SLOT_COUNT] = { false };
-            uint8_t scan_known_remaining = 0;
-            for (int i = 0; i < RC522_PICC_SLOT_COUNT; i++) {
-                if (rc522->picc[i].state != RC522_PICC_STATE_IDLE) {
-                    scan_known_remaining++;
-                }
+        rc522_picc_atqa_desc_t atqa;
+        bool known_present[RC522_PICC_SLOT_COUNT] = { false };
+        uint8_t scan_known_remaining = 0;
+        for (int i = 0; i < RC522_PICC_SLOT_COUNT; i++) {
+            if (rc522->picc[i].state != RC522_PICC_STATE_IDLE) {
+                scan_known_remaining++;
+            }
+        }
+
+        rc522_picc_t new_picc[RC522_PICC_SLOT_COUNT] = { 0 };
+        uint8_t new_picc_count = 0;
+        for (int i = 0; i < RC522_PICC_SLOT_COUNT; i++) {
+            new_picc[i].state = RC522_PICC_STATE_IDLE;
+        }
+
+        for (;;) {
+            if (new_picc_count >= RC522_PICC_SLOT_COUNT) {
+                break;
             }
 
-            rc522_picc_t new_picc[RC522_PICC_SLOT_COUNT] = { 0 };
-            uint8_t new_picc_count = 0;
-            for (int i = 0; i < RC522_PICC_SLOT_COUNT; i++) {
-                new_picc[i].state = RC522_PICC_STATE_IDLE;
-            }
-
-            for (;;) {
-                if (new_picc_count >= RC522_PICC_SLOT_COUNT) {
-                    break;
-                }
-
-                rc522_picc_uid_t uid = { .length = 0 };
-                if (scan_known_remaining) {
-                    // find the next known picc uid to select
-                    for (int i = scan_known_remaining - 1; i >= 0; i--) {
-                        if (rc522->picc[i].state != RC522_PICC_STATE_IDLE) {
-                            memcpy(&uid, &rc522->picc[i].uid, sizeof(rc522_picc_uid_t));
-                            break;
-                        }
-                    }
-                    scan_known_remaining--;
-                    ret = rc522_picc_wupa(rc522, &atqa);
-                    if (ret != ESP_OK) {
-                        scan_known_remaining = 0;
-                        continue;
-                    }
-                }
-                else {
-                    ret = rc522_picc_reqa(rc522, &atqa);
-                    if (ret != ESP_OK) {
+            rc522_picc_uid_t uid = { .length = 0 };
+            if (scan_known_remaining) {
+                // find the next known picc uid to select
+                for (int i = scan_known_remaining - 1; i >= 0; i--) {
+                    if (rc522->picc[i].state != RC522_PICC_STATE_IDLE) {
+                        memcpy(&uid, &rc522->picc[i].uid, sizeof(rc522_picc_uid_t));
                         break;
                     }
                 }
-
-                uint8_t sak;
-                ret = rc522_picc_select(rc522, &uid, &sak, uid.length);
+                scan_known_remaining--;
+                ret = rc522_picc_wupa(rc522, &atqa);
                 if (ret != ESP_OK) {
+                    scan_known_remaining = 0;
                     continue;
                 }
-
-                int8_t known_index = -1;
-                for (int i = 0; i < RC522_PICC_SLOT_COUNT; i++) {
-                    if (rc522->picc[i].state != RC522_PICC_STATE_IDLE) {
-                        if (rc522->picc[i].uid.length == uid.length
-                            && memcmp(rc522->picc[i].uid.value, uid.value, uid.length) == 0) {
-                            known_index = i;
-                            break;
-                        }
-                    }
-                }
-
-                if (known_index >= 0) {
-                    // process known picc
-                    if (known_present[known_index]) {
-                        RC522_LOGD("Already processed known picc: %d", known_index);
-                        rc522_picc_halta(rc522, &rc522->picc[known_index]);
-                        continue;
-                    }
-                    known_present[known_index] = true;
-                    rc522->picc[known_index].sak = sak;
-                    rc522->picc[known_index].atqa = atqa;
-                    rc522->picc[known_index].last_seen = rc522_millis();
-                    rc522_picc_set_state(rc522, &rc522->picc[known_index], RC522_PICC_STATE_ACTIVE_H, true);
-                    rc522_picc_halta(rc522, &rc522->picc[known_index]);
-                    rc522_picc_set_state(rc522, &rc522->picc[known_index], RC522_PICC_STATE_HALT, true);
-                }
-                else {
-                    // process new picc
-                    int8_t new_index = -1;
-                    for (int i = 0; i < sizeof(new_picc) / sizeof(new_picc[0]); i++) {
-                        if (new_picc[i].uid.length == uid.length
-                            && memcmp(new_picc[i].uid.value, uid.value, uid.length) == 0) {
-                            new_index = i;
-                            break;
-                        }
-                    }
-                    if (new_index >= 0) {
-                        RC522_LOGD("Already scanned new picc: %d", new_index);
-                        rc522_picc_halta(rc522, &new_picc[new_index]);
-                        continue;
-                    }
-                    memcpy(&new_picc[new_picc_count].uid, &uid, sizeof(rc522_picc_uid_t));
-                    new_picc[new_picc_count].sak = sak;
-                    new_picc[new_picc_count].atqa = atqa;
-                    new_picc[new_picc_count].type = rc522_picc_get_type(&new_picc[new_picc_count]);
-                    new_picc[new_picc_count].last_seen = rc522_millis();
-                    rc522_picc_set_state(rc522, &new_picc[new_picc_count], RC522_PICC_STATE_ACTIVE, true);
-                    rc522_picc_halta(rc522, &new_picc[new_picc_count]);
-                    rc522_picc_set_state(rc522, &new_picc[new_picc_count], RC522_PICC_STATE_HALT, true);
-                    new_picc_count++;
+            }
+            else {
+                ret = rc522_picc_reqa(rc522, &atqa);
+                if (ret != ESP_OK) {
+                    break;
                 }
             }
 
-            // merge new_picc into rc522->picc array, the picc will be ignored if there is no space
+            uint8_t sak;
+            ret = rc522_picc_select(rc522, &uid, &sak, uid.length);
+            if (ret != ESP_OK) {
+                continue;
+            }
+
+            int8_t known_index = -1;
             for (int i = 0; i < RC522_PICC_SLOT_COUNT; i++) {
-                if (rc522->picc[i].state != RC522_PICC_STATE_IDLE && !known_present[i]
-                    && rc522->picc[i].last_seen + picc_heartbeat_failure_threshold_ms < rc522_millis()) {
-                    rc522_picc_set_state(rc522, &rc522->picc[i], RC522_PICC_STATE_IDLE, true);
+                if (rc522->picc[i].state != RC522_PICC_STATE_IDLE) {
+                    if (rc522->picc[i].uid.length == uid.length
+                        && memcmp(rc522->picc[i].uid.value, uid.value, uid.length) == 0) {
+                        known_index = i;
+                        break;
+                    }
                 }
-                if (rc522->picc[i].state == RC522_PICC_STATE_IDLE && new_picc_count) {
-                    memcpy(&rc522->picc[i], &new_picc[new_picc_count - 1], sizeof(rc522_picc_t));
-                    new_picc_count--;
+            }
+
+            if (known_index >= 0) {
+                // process known picc
+                if (known_present[known_index]) {
+                    RC522_LOGD("Already processed known picc: %d", known_index);
+                    rc522_picc_halta(rc522, &rc522->picc[known_index]);
+                    continue;
                 }
+                known_present[known_index] = true;
+                rc522->picc[known_index].sak = sak;
+                rc522->picc[known_index].atqa = atqa;
+                rc522->picc[known_index].last_seen = rc522_millis();
+                rc522_picc_set_state(rc522, &rc522->picc[known_index], RC522_PICC_STATE_ACTIVE_H, true);
+                rc522_picc_halta(rc522, &rc522->picc[known_index]);
+                rc522_picc_set_state(rc522, &rc522->picc[known_index], RC522_PICC_STATE_HALT, true);
+            }
+            else {
+                // process new picc
+                int8_t new_index = -1;
+                for (int i = 0; i < sizeof(new_picc) / sizeof(new_picc[0]); i++) {
+                    if (new_picc[i].uid.length == uid.length
+                        && memcmp(new_picc[i].uid.value, uid.value, uid.length) == 0) {
+                        new_index = i;
+                        break;
+                    }
+                }
+                if (new_index >= 0) {
+                    RC522_LOGD("Already scanned new picc: %d", new_index);
+                    rc522_picc_halta(rc522, &new_picc[new_index]);
+                    continue;
+                }
+                memcpy(&new_picc[new_picc_count].uid, &uid, sizeof(rc522_picc_uid_t));
+                new_picc[new_picc_count].sak = sak;
+                new_picc[new_picc_count].atqa = atqa;
+                new_picc[new_picc_count].type = rc522_picc_get_type(&new_picc[new_picc_count]);
+                new_picc[new_picc_count].last_seen = rc522_millis();
+                rc522_picc_set_state(rc522, &new_picc[new_picc_count], RC522_PICC_STATE_ACTIVE, true);
+                rc522_picc_halta(rc522, &new_picc[new_picc_count]);
+                rc522_picc_set_state(rc522, &new_picc[new_picc_count], RC522_PICC_STATE_HALT, true);
+                new_picc_count++;
+            }
+        }
+
+        // merge new_picc into rc522->picc array, the picc will be ignored if there is no space
+        for (int i = 0; i < RC522_PICC_SLOT_COUNT; i++) {
+            if (rc522->picc[i].state != RC522_PICC_STATE_IDLE && !known_present[i]
+                && rc522->picc[i].last_seen + rc522->config->picc_heartbeat_failure_threshold_ms < rc522_millis()) {
+                rc522_picc_set_state(rc522, &rc522->picc[i], RC522_PICC_STATE_IDLE, true);
+            }
+            if (rc522->picc[i].state == RC522_PICC_STATE_IDLE && new_picc_count) {
+                memcpy(&rc522->picc[i], &new_picc[new_picc_count - 1], sizeof(rc522_picc_t));
+                new_picc_count--;
             }
         }
     }
