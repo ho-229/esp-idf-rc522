@@ -4,9 +4,20 @@
 
 This repository contains [ESP-IDF](https://github.com/espressif/esp-idf) library (component) for communication with RFID cards using [MFRC522](https://www.nxp.com/docs/en/data-sheet/MFRC522.pdf) reader.
 
+## Acknowledgements
+
+This project is based on the original [abobija/esp-idf-rc522](https://github.com/abobija/esp-idf-rc522) project. Thanks to Alija Bobija and contributors for the original implementation.
+
 ![read-write-example](docs/img/read-write-example.png)
 
 Library takes care of polling the cards and managing the card lifecycle. It also fires events when a card is detected, removed, or when the card changes to any state described in ISO-14443. Additionally, it provides an API for reading and writing to card memory blocks.
+
+This maintained fork adds:
+
+- Multi-tag scanning support, including fixes for duplicate new-tag events and PICC selection anti-collision.
+- Configurable PICC heartbeat failure threshold for environments where tag presence detection needs different timing.
+- Public PCD RF tuning APIs for adjusting receiver gain and CWGsP p-driver conductance when dealing with range, noise, or EMC constraints.
+- Updated repository, CI, examples, and component metadata under `ho-229/esp-idf-rc522`.
 
 ## Installation
 
@@ -102,10 +113,6 @@ idf.py build && ./build/test.elf
 ## Repository
 
 GitHub: [ho-229/esp-idf-rc522](https://github.com/ho-229/esp-idf-rc522)
-
-## Acknowledgements
-
-This project is based on the original [abobija/esp-idf-rc522](https://github.com/abobija/esp-idf-rc522) project. Thanks to Alija Bobija and contributors for the original implementation.
 
 ## License
 
