@@ -148,9 +148,56 @@ inline static esp_err_t rc522_pcd_set_timer_reload_value(const rc522_handle_t rc
     return ESP_OK;
 }
 
-inline static esp_err_t rc522_pcd_set_rx_gain(const rc522_handle_t rc522, rc522_pcd_rx_gain_t gain)
+esp_err_t rc522_pcd_set_rx_gain(const rc522_handle_t rc522, rc522_pcd_rx_gain_t gain)
 {
-    return rc522_pcd_set_bits(rc522, RC522_PCD_RF_CFG_REG, gain);
+    RC522_CHECK(rc522 == NULL);
+    RC522_CHECK(((uint8_t)gain & ~RC522_PCD_RX_GAIN_MASK) != 0);
+
+    uint8_t value;
+    RC522_RETURN_ON_ERROR(rc522_pcd_read(rc522, RC522_PCD_RF_CFG_REG, &value));
+
+    value = (value & ~RC522_PCD_RX_GAIN_MASK) | (uint8_t)gain;
+
+    return rc522_pcd_write(rc522, RC522_PCD_RF_CFG_REG, value);
+}
+
+esp_err_t rc522_pcd_get_rx_gain(const rc522_handle_t rc522, rc522_pcd_rx_gain_t *gain)
+{
+    RC522_CHECK(rc522 == NULL);
+    RC522_CHECK(gain == NULL);
+
+    uint8_t value;
+    RC522_RETURN_ON_ERROR(rc522_pcd_read(rc522, RC522_PCD_RF_CFG_REG, &value));
+
+    *gain = (rc522_pcd_rx_gain_t)(value & RC522_PCD_RX_GAIN_MASK);
+
+    return ESP_OK;
+}
+
+esp_err_t rc522_pcd_set_cw_gsp(const rc522_handle_t rc522, uint8_t conductance)
+{
+    RC522_CHECK(rc522 == NULL);
+    RC522_CHECK((conductance & ~RC522_PCD_CW_GSP_MASK) != 0);
+
+    uint8_t value;
+    RC522_RETURN_ON_ERROR(rc522_pcd_read(rc522, RC522_PCD_CW_GSP_REG, &value));
+
+    value = (value & ~RC522_PCD_CW_GSP_MASK) | conductance;
+
+    return rc522_pcd_write(rc522, RC522_PCD_CW_GSP_REG, value);
+}
+
+esp_err_t rc522_pcd_get_cw_gsp(const rc522_handle_t rc522, uint8_t *conductance)
+{
+    RC522_CHECK(rc522 == NULL);
+    RC522_CHECK(conductance == NULL);
+
+    uint8_t value;
+    RC522_RETURN_ON_ERROR(rc522_pcd_read(rc522, RC522_PCD_CW_GSP_REG, &value));
+
+    *conductance = value & RC522_PCD_CW_GSP_MASK;
+
+    return ESP_OK;
 }
 
 esp_err_t rc522_pcd_init(const rc522_handle_t rc522)

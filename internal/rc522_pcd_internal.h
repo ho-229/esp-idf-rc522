@@ -51,6 +51,9 @@ typedef enum
     // Configures the receiver gain
     RC522_PCD_RF_CFG_REG = 0x26,
 
+    // Defines the conductance of the p-driver output during periods of no modulation
+    RC522_PCD_CW_GSP_REG = 0x28,
+
     // Miscellaneous control register
     RC522_PCD_CONTROL_REG = 0x0C,
 
@@ -240,18 +243,8 @@ enum // RC522_PCD_RF_CFG_REG
     RC522_PCD_RX_GAIN_0_BIT = BIT4,
 };
 
-/**
- * Receiver (antenna) gain
- */
-typedef enum
-{
-    RC522_PCD_18_DB_RX_GAIN = (RC522_PCD_RX_GAIN_1_BIT),                                                     /* 18 dB */
-    RC522_PCD_23_DB_RX_GAIN = (RC522_PCD_RX_GAIN_1_BIT | RC522_PCD_RX_GAIN_0_BIT),                           /* 23 dB */
-    RC522_PCD_33_DB_RX_GAIN = (RC522_PCD_RX_GAIN_2_BIT),                                                     /* 33 dB */
-    RC522_PCD_38_DB_RX_GAIN = (RC522_PCD_RX_GAIN_2_BIT | RC522_PCD_RX_GAIN_0_BIT),                           /* 38 dB */
-    RC522_PCD_43_DB_RX_GAIN = (RC522_PCD_RX_GAIN_2_BIT | RC522_PCD_RX_GAIN_1_BIT),                           /* 43 dB */
-    RC522_PCD_48_DB_RX_GAIN = (RC522_PCD_RX_GAIN_2_BIT | RC522_PCD_RX_GAIN_1_BIT | RC522_PCD_RX_GAIN_0_BIT), /* 48 dB */
-} rc522_pcd_rx_gain_t;
+#define RC522_PCD_RX_GAIN_MASK (RC522_PCD_RX_GAIN_2_BIT | RC522_PCD_RX_GAIN_1_BIT | RC522_PCD_RX_GAIN_0_BIT)
+#define RC522_PCD_CW_GSP_MASK  (0x3F)
 
 typedef enum
 {
