@@ -14,6 +14,6 @@ jobs:
       - name: Upload component to the registry
         uses: espressif/upload-components-ci-action@v1
         with:
-          namespace: abobija
+          namespace: ho-229
           name: rc522
           api_token: ${{ secrets.IDF_COMPONENTS_API_TOKEN }}

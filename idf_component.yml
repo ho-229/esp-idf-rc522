@@ -4,7 +4,7 @@ url: "https://github.com/ho-229/esp-idf-rc522"
 repository: "https://github.com/ho-229/esp-idf-rc522.git"
 license: "Apache-2.0"
 maintainers:
-  - "Alija Bobija <bobija.alija@gmail.com>"
+  - "Ho 229 <ho229v3666@gmail.com>"
 tags:
   - mfrc522
   - rfid
