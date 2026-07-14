@@ -1,0 +1,49 @@
+esp-idf-rc522
+
+This project is a modified fork of the original abobija/esp-idf-rc522 project:
+
+    https://github.com/abobija/esp-idf-rc522
+
+Original work:
+
+    Copyright 2024 Alija Bobija
+
+Modifications in this fork:
+
+    Copyright 2026 Ho 229
+
+The original project and this fork are distributed under the Apache License,
+Version 2.0. See the LICENSE file for the full license text.
+
+Notable modifications in this fork include:
+
+- Multi-tag scanning support.
+- Fixes for duplicate new-tag events and PICC selection anti-collision.
+- Configurable PICC heartbeat failure threshold.
+- Public PCD RF tuning APIs for receiver gain and CWGsP conductance.
+- Repository, CI, example dependency, and component metadata updates for
+  ho-229/esp-idf-rc522.
+
+Files changed from the original upstream 3.4.3 baseline include:
+
+- .github/FUNDING.yml
+- .github/workflows/publish.yaml
+- Kconfig
+- README.md
+- examples/basic/main/basic.c
+- examples/basic/main/idf_component.yml
+- examples/basic_i2c/main/idf_component.yml
+- examples/memory_dump/main/idf_component.yml
+- examples/multiple_scanners/main/idf_component.yml
+- examples/picc_nxp/main/idf_component.yml
+- examples/read_write/main/idf_component.yml
+- idf_component.yml
+- include/rc522_pcd.h
+- include/rc522_picc.h
+- include/rc522_types.h
+- internal/rc522_pcd_internal.h
+- internal/rc522_types_internal.h
+- src/rc522.c
+- src/rc522_pcd.c
+- src/rc522_picc.c
+- test/main/idf_component.yml

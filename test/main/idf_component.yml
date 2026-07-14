@@ -1,4 +1,4 @@
 dependencies:
-  abobija/rc522:
+  ho-229/rc522:
     version: "*"
     override_path: '../../'

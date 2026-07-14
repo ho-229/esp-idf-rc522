@@ -1,6 +1,6 @@
 # esp-idf-rc522
 
-![CI](https://img.shields.io/github/actions/workflow/status/abobija/esp-idf-rc522/validate.yaml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white) [![Component Registry](https://img.shields.io/github/v/release/abobija/esp-idf-rc522?sort=date&display_name=release&style=for-the-badge&logo=espressif&logoColor=white&label=Latest%20version)](https://components.espressif.com/components/abobija/rc522)
+![CI](https://img.shields.io/github/actions/workflow/status/ho-229/esp-idf-rc522/validate.yaml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white) [![Component Registry](https://img.shields.io/github/v/release/ho-229/esp-idf-rc522?sort=date&display_name=release&style=for-the-badge&logo=espressif&logoColor=white&label=Latest%20version)](https://components.espressif.com/components/ho-229/rc522)
 
 This repository contains [ESP-IDF](https://github.com/espressif/esp-idf) library (component) for communication with RFID cards using [MFRC522](https://www.nxp.com/docs/en/data-sheet/MFRC522.pdf) reader.
 
@@ -13,7 +13,7 @@ Library takes care of polling the cards and managing the card lifecycle. It also
 To install latest version of this component to your project, run:
 
 ```bash
-idf.py add-dependency "abobija/rc522"
+idf.py add-dependency "ho-229/rc522"
 ```
 
 Read more about esp-idf component manager in [official documentation](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/tools/idf-component-manager.html).
@@ -43,7 +43,7 @@ See [examples](examples/) for example projects.
 To run [`basic`](examples/basic) example, create it as follows:
 
 ```bash
-idf.py create-project-from-example "abobija/rc522:basic"
+idf.py create-project-from-example "ho-229/rc522:basic"
 ```
 
 Then build and flash it as usual:
@@ -99,11 +99,14 @@ idf.py build && ./build/test.elf
 - [MF1S50YYX_V1](https://www.nxp.com/docs/en/data-sheet/MF1S50YYX_V1.pdf) MIFARE Classic EV1 1K
 - [MF1S70YYX_V1](https://www.nxp.com/docs/en/data-sheet/MF1S70YYX_V1.pdf) MIFARE Classic EV1 4K
 
-## Author
+## Repository
 
-GitHub: [abobija](https://github.com/abobija)<br />
-Homepage: [abobija.com](https://abobija.com)
+GitHub: [ho-229/esp-idf-rc522](https://github.com/ho-229/esp-idf-rc522)
+
+## Acknowledgements
+
+This project is based on the original [abobija/esp-idf-rc522](https://github.com/abobija/esp-idf-rc522) project. Thanks to Alija Bobija and contributors for the original implementation.
 
 ## License
 
-This component is provided under Apache 2.0 license, see [LICENSE](LICENSE) file for details.
+This component is provided under the Apache License, Version 2.0. See [LICENSE](LICENSE) for the full license text and [NOTICE](NOTICE) for upstream attribution and modification notices.
